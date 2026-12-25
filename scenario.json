@@ -1,0 +1,21 @@
+{
+  "days": 90,
+  "daily_rate": 2.1,
+  "patience_days": 3,
+  "trials": 200,
+  "seed": 2026,
+  "baseline": {
+    "label": "Current policy",
+    "copies": 6,
+    "loan_days": 4,
+    "repair_days": 2,
+    "repair_probability": 0.12
+  },
+  "candidate": {
+    "label": "Shorter loans and one extra copy",
+    "copies": 7,
+    "loan_days": 3,
+    "repair_days": 2,
+    "repair_probability": 0.12
+  }
+}
