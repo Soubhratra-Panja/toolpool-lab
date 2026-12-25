@@ -2,7 +2,7 @@
 
 import argparse
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from html import escape
 import json
@@ -115,7 +115,7 @@ def parse_policy(value, field):
     )
 
 
-def compare(config):
+def trial_stream(config, sizes=1):
     if not isinstance(config, dict):
         raise ValueError('Expected a JSON object.')
     days = bounded(config.get('days', 90), 1, 365, 'days', integer=True)
@@ -125,14 +125,67 @@ def compare(config):
     seed = bounded(config.get('seed', 42), 0, 2**53 - 1, 'seed', integer=True)
     if days * daily_rate * trials > 2_000_000:
         raise ValueError('Reduce days, daily_rate, or trials to at most 2,000,000 expected requests.')
+    if days * daily_rate * trials * sizes > 10_000_000:
+        raise ValueError('Reduce the capacity search to at most 10,000,000 expected requests.')
+    rng = Random(seed)
+    for _ in range(trials):
+        yield tuple(demand(rng.getrandbits(64), days, daily_rate, patience))
+
+
+def compare(config):
+    if not isinstance(config, dict):
+        raise ValueError('Expected a JSON object.')
     baseline = parse_policy(config.get('baseline'), 'baseline')
     candidate = parse_policy(config.get('candidate'), 'candidate')
-    rng = Random(seed)
-    pairs = []
-    for _ in range(trials):
-        requests = tuple(demand(rng.getrandbits(64), days, daily_rate, patience))
-        pairs.append((simulate(requests, baseline), simulate(requests, candidate)))
+    pairs = [(simulate(requests, baseline), simulate(requests, candidate))
+             for requests in trial_stream(config)]
     return baseline, candidate, pairs
+
+
+def capacity_plan(config, candidate):
+    options = config['capacity']
+    if not isinstance(options, dict):
+        raise ValueError('capacity must be an object.')
+    target = bounded(options.get('target_fill'), 1, 100, 'capacity.target_fill')
+    reliability = bounded(options.get('trial_percent'), 1, 100, 'capacity.trial_percent')
+    limit = bounded(options.get('max_copies'), 1, 60, 'capacity.max_copies', integer=True)
+    policies = [replace(candidate, copies=n) for n in range(1, limit + 1)]
+    successes = [0] * limit
+    count = 0
+    for requests in trial_stream(config, limit):
+        if not requests:
+            continue
+        count += 1
+        for index, policy in enumerate(policies):
+            if simulate(requests, policy).fill_percent >= target:
+                successes[index] += 1
+    rates = [100 * hits / count for hits in successes] if count else []
+    minimum = next((n for n, rate in enumerate(rates, 1) if rate >= reliability), None)
+    return dict(target=target, reliability=reliability, trials=count, rates=rates, minimum=minimum)
+
+
+def capacity_section(plan):
+    if not plan['trials']:
+        return '<section><h2>Inventory planner</h2><p>No trials had requests.</p></section>'
+    minimum = plan['minimum']
+    if minimum is None:
+        headline = 'Target outside the tested range'
+    else:
+        headline = f"{minimum} {'copy' if minimum == 1 else 'copies'}"
+    bars = []
+    for n, rate in enumerate(plan['rates'], 1):
+        bars.append(f'<div class="stock"><span>{n}</span>'
+                    f'<meter aria-label="Success rate for inventory {n}" min="0" max="100" '
+                    f'value="{rate}"></meter><span>{rate:.2f}%</span></div>')
+    return f"""
+    <section class="paired planner">
+      <h2>Inventory planner</h2><strong>{headline}</strong>
+      <p>Smallest inventory tested that fills at least {plan['target']}% of requests in
+      {plan['reliability']}% or more of the trials with demand. Loan and repair rules follow
+      the candidate policy.</p>
+      <p>Copies and share of {plan['trials']} trials meeting the fill target</p>
+      {''.join(bars)}
+    </section>"""
 
 
 def percentile(values, fraction):
@@ -158,6 +211,7 @@ def summarize(results):
 
 def report(config, baseline, candidate, pairs):
     left, right = (summarize(side) for side in zip(*pairs))
+    planner = capacity_section(capacity_plan(config, candidate)) if 'capacity' in config else ''
     differences = [
         b.fill_percent - a.fill_percent for a, b in pairs if a.requests
     ]
@@ -208,6 +262,10 @@ def report(config, baseline, candidate, pairs):
   dl {{ display:grid; grid-template-columns:1fr auto; gap:.4rem .75rem }}
   dd {{ margin:0; font-variant-numeric:tabular-nums }}
   .paired p {{ margin-top:.55rem }}
+  .planner {{ margin-top:1rem }}
+  .stock {{ display:grid; grid-template-columns:2.5rem 1fr 5rem; align-items:center;
+            gap:.75rem; font-variant-numeric:tabular-nums; text-align:right }}
+  .stock meter {{ margin:.35rem 0 }}
 </style></head>
 <body><main>
   <header><h1>Toolpool Lab</h1>
@@ -219,6 +277,7 @@ def report(config, baseline, candidate, pairs):
     <p>Mean change from the baseline to the candidate across trials with demand.</p>
     <p>5th to 95th percentile of trial changes · {spread}</p>
   </section>
+  {planner}
 </main></body></html>
 """
 

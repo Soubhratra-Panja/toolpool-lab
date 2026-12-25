@@ -13,6 +13,12 @@ python -m unittest -v
 
 Open `report.html` in a browser. The sample compares six copies with four-day loans against seven copies with three-day loans. Change the policies in `scenario.json` to run your own comparison. Use `--output comparison.html` to choose the report path.
 
+## How many copies do we need?
+
+The optional `capacity` section in the example asks which inventory fills at least 95% of requests in at least 90% of trials with demand. The planner replays the same arrivals and repair draws for every inventory from one through `max_copies`, using the candidate's loan and repair rules. A bar shows how often each inventory reaches the target.
+
+Set `target_fill` and `trial_percent` between 1 and 100. Set `max_copies` between 1 and 60. The planner reports the first inventory that meets both thresholds in this simulated sample. Remove the section to run only the paired comparison.
+
 ## Model
 
 - Each trial generates independent arrivals at the expected `daily_rate` for the configured number of `days`.

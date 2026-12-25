@@ -4,6 +4,11 @@
   "patience_days": 3,
   "trials": 200,
   "seed": 2026,
+  "capacity": {
+    "target_fill": 95,
+    "trial_percent": 90,
+    "max_copies": 12
+  },
   "baseline": {
     "label": "Current policy",
     "copies": 6,

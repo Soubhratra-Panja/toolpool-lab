@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from toolpool import Policy, Request, compare, report, simulate, summarize
+from toolpool import Policy, Request, capacity_plan, capacity_section, compare, report, simulate, summarize
 
 
 class ToolpoolTests(unittest.TestCase):
@@ -39,6 +40,34 @@ class ToolpoolTests(unittest.TestCase):
         config = dict(daily_rate=1, baseline=dict(label='Invalid', copies=0))
         with self.assertRaisesRegex(ValueError, r'baseline\.copies'):
             compare(config)
+
+    def test_inventory_target_counts_nonempty_trials_and_includes_exact_threshold(self):
+        policy = Policy('Workshop', 12, 1, 0, 0)
+        options = dict(target_fill=100, trial_percent=50, max_copies=3)
+        request = Request(0, 0, .9)
+        trials = [(), (request, request), (request, request, request)]
+        with patch('toolpool.trial_stream', return_value=trials):
+            plan = capacity_plan({'capacity': options}, policy)
+        self.assertEqual(plan['rates'], [0, 50, 100])
+        self.assertEqual(plan['minimum'], 2)
+        self.assertEqual(policy.copies, 12)
+
+    def test_planner_distinguishes_no_demand_from_an_unmet_target(self):
+        policy = Policy('Workshop', 4, 2, 0, 0)
+        config = dict(capacity=dict(target_fill=100, trial_percent=90, max_copies=1))
+        with patch('toolpool.trial_stream', return_value=[()]):
+            self.assertIn('No trials', capacity_section(capacity_plan(config, policy)))
+        with patch('toolpool.trial_stream', return_value=[(Request(0, 0, .5),) * 2]):
+            self.assertIn('outside the tested range', capacity_section(capacity_plan(config, policy)))
+
+    def test_inventory_planner_replays_candidate_requests(self):
+        policy = dict(label='Workshop', copies=2, loan_days=1, repair_days=0, repair_probability=.2)
+        config = dict(daily_rate=2.5, trials=12, days=8, baseline=policy, candidate=policy,
+                      capacity=dict(target_fill=80, trial_percent=90, max_copies=3))
+        _, candidate, pairs = compare(config)
+        rates = [b.fill_percent for _, b in pairs if b.requests]
+        plan = capacity_plan(config, candidate)
+        self.assertEqual(plan['rates'][1], 100 * sum(rate >= 80 for rate in rates) / len(rates))
 
 
 if __name__ == '__main__':
