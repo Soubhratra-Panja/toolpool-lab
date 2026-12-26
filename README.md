@@ -1,5 +1,11 @@
 # Toolpool Lab
 
+[**Run the interactive simulator →**](https://soubhratra-panja.github.io/toolpool-lab/)
+
+[![Run the interactive simulator](interface.jpg)](https://soubhratra-panja.github.io/toolpool-lab/)
+
+Open `index.html` in a browser, change demand or loan rules and select **Run simulation**. Inspect a bar to see how many trials reached the target. Export the paired trial results as CSV or save the scenario as JSON to use with Python. The browser reproduces the integer-seeded Python simulation. Run `python -m unittest -v` with Node.js installed to include the browser parity checks.
+
 Toolpool Lab is a discrete-event simulator for a community tool library. Compare two inventory, lending, and repair policies under the same simulated request streams, then open the comparison as a standalone HTML report.
 
 ## Run the example

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Toolpool Lab · Lending simulator</title>
+    <meta
+      name="description"
+      content="Simulate two tool library lending policies against the same demand and estimate inventory needs."
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><svg viewBox="0 0 42 35" width="37" height="32" aria-hidden="true">
+            <path d="M3 29V14h8v15zm13 0V6h8v23zm13 0V1h8v28z" fill="#e8fa95" />
+            <path d="M2 33h38" stroke="#fff" stroke-width="2" /></svg
+          >Toolpool Lab</strong
+        >
+        <button id="reset">Reset example</button
+        ><a href="https://github.com/Soubhratra-Panja/toolpool-lab">GitHub ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="head">
+        <div>
+          <h1>Lending simulator</h1>
+          <p>Compare two policies against the same requests and repairs.</p>
+        </div>
+        <button id="csv" class="outline">↓ &nbsp; Export trials</button>
+      </div>
+      <div class="layout">
+        <form id="controls">
+          <div class="row">
+            <h2>Scenario</h2>
+            <button id="save" type="button" title="Save a Python-compatible scenario">
+              Save JSON
+            </button>
+          </div>
+          <label for="demand">Requests per day <output id="daily"></output></label>
+          <input type="range" id="demand" min="0.1" max="10" step="0.1" value="2.1" />
+          <div class="pair">
+            <label
+              >Demand days<input id="days" type="number" min="1" max="180" value="90" required
+            /></label>
+            <label
+              >Patience (days)<input
+                id="patience"
+                type="number"
+                min="0"
+                max="60"
+                value="3"
+                required
+            /></label>
+          </div>
+          <section class="settings">
+            <span></span><b class="a">Current</b><b class="b">Proposed</b>
+            <span>Copies</span>
+            <input
+              aria-label="Current copies"
+              id="a-copies"
+              type="number"
+              min="1"
+              max="60"
+              value="6"
+              required
+            />
+            <input
+              aria-label="Proposed copies"
+              id="b-copies"
+              type="number"
+              min="1"
+              max="60"
+              value="7"
+              required
+            />
+            <span>Loan days</span>
+            <input
+              aria-label="Current loan days"
+              id="a-loan"
+              type="number"
+              min="1"
+              max="90"
+              value="4"
+              required
+            />
+            <input
+              aria-label="Proposed loan days"
+              id="b-loan"
+              type="number"
+              min="1"
+              max="90"
+              value="3"
+              required
+            />
+            <span>Repair days</span>
+            <input
+              aria-label="Current repair days"
+              id="a-repair"
+              type="number"
+              min="0"
+              max="90"
+              value="2"
+              required
+            />
+            <input
+              aria-label="Proposed repair days"
+              id="b-repair"
+              type="number"
+              min="0"
+              max="90"
+              value="2"
+              required
+            />
+            <span>Repair risk %</span>
+            <input
+              aria-label="Current repair probability percent"
+              id="a-risk"
+              type="number"
+              min="0"
+              max="100"
+              value="12"
+              required
+            />
+            <input
+              aria-label="Proposed repair probability percent"
+              id="b-risk"
+              type="number"
+              min="0"
+              max="100"
+              value="12"
+              required
+            />
+          </section>
+          <h3>Inventory target</h3>
+          <div class="pair">
+            <label
+              >Fill rate %<input
+                id="target"
+                type="number"
+                min="1"
+                max="100"
+                value="95"
+                required /></label
+            ><label
+              >Trials meeting it %<input
+                type="number"
+                id="reliability"
+                min="1"
+                max="100"
+                value="90"
+                required
+            /></label>
+          </div>
+          <details>
+            <summary>Simulation settings</summary>
+            <div class="pair">
+              <label
+                >Trials<input type="number" min="1" max="500" id="trials" value="200" required
+              /></label>
+              <label
+                >Seed<input type="number" min="0" max="4294967295" id="seed" value="2026" required
+              /></label>
+              <label
+                >Test up to <input id="max" type="number" min="1" max="30" value="12" required
+              /></label>
+            </div>
+          </details>
+          <button class="run" id="run">Run simulation ↗</button>
+          <p id="status" role="status"></p>
+        </form>
+        <article>
+          <section class="summary">
+            <div class="row">
+              <h2>Requests filled</h2>
+              <span id="volume"></span>
+            </div>
+            <div class="meters">
+              <div>
+                <label>Current</label><strong id="base"></strong>
+                <div class="meter"><i id="left"></i></div>
+              </div>
+              <div>
+                <label>Proposed</label><strong id="next"></strong>
+                <div class="meter"><i id="right"></i></div>
+              </div>
+              <div>
+                <label>Paired change</label><strong id="delta"></strong
+                ><small>Mean percentage points</small>
+              </div>
+            </div>
+          </section>
+          <section class="graph">
+            <div class="row">
+              <h2>Inventory planner</h2>
+              <span id="minimum"></span>
+            </div>
+            <p id="goal"></p>
+            <div class="chart">
+              <div class="ticks"><small>100%</small><small>50%</small><small>0%</small></div>
+              <div class="plot">
+                <i id="limit"></i>
+                <div id="bars"></div>
+              </div>
+            </div>
+            <div id="result" role="status"></div>
+            <p class="muted">
+              Select a bar to inspect an inventory size. The dotted line marks your required share
+              of trials.
+            </p>
+          </section>
+          <section class="table">
+            <h2>Borrower outcomes</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Measure</th>
+                  <th>Current</th>
+                  <th>Proposed</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <p class="muted">
+              Fill rates use pooled requests. Each trial with demand has equal weight in the paired
+              change. The inventory search follows the proposed loan and repair rules.
+            </p>
+          </section>
+        </article>
+      </div>
+      <footer>
+        Requests are simulated. The same seed replays the same trials. Use the saved JSON with the
+        Python command line tool to reproduce a comparison.
+      </footer>
+    </main>
+    <script src="simulation.js"></script>
+    <script src="lab.js"></script>
+  </body>
+</html>
